@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-MCP-РјРѕСЃС‚РёРє "РђР»РёСЃР° -> MAX" вЂ” РІРµСЂСЃРёСЏ РґР»СЏ Render (Free/Starter), СЂРµРґ. 4.
+MCP-РјРѕСЃС‚РёРє "РђР»РёСЃР° -> MAX" вЂ” РІРµСЂСЃРёСЏ РґР»СЏ Render (Free/Starter), СЂРµРґ. 5.
 Р РµРґ. 2: Р·Р°РїСѓСЃРє session manager С‡РµСЂРµР· lifespan (РёСЃРїСЂР°РІР»РµРЅРёРµ 500 РЅР° /mcp).
 Р РµРґ. 3: TransportSecuritySettings - СЏРІРЅРѕРµ СЂР°Р·СЂРµС€РµРЅРёРµ РїСѓР±Р»РёС‡РЅРѕРіРѕ С…РѕСЃС‚Р° Render,
 Р РµРґ. 4: СЂРѕСЃСЃРёР№СЃРєРёРµ РєРѕСЂРЅРµРІС‹Рµ СЃРµСЂС‚РёС„РёРєР°С‚С‹ (RU CA) РґРѕР±Р°РІР»РµРЅС‹ РІ РґРѕРІРµСЂРёРµ - Р±РµР· РЅРёС…
 Р·Р°РїСЂРѕСЃС‹ Рє platform-api2.max.ru РїР°РґР°Р»Рё СЃ SSL CERTIFICATE_VERIFY_FAILED,
-С‚.Рє. СЃРµСЂС‚РёС„РёРєР°С‚ MAX РІС‹РґР°РЅ Russian Trusted Sub CA (РњРёРЅС†РёС„СЂС‹),
+Р РµРґ. 5: РёРЅСЃС‚СЂСѓРјРµРЅС‚С‹ get_subscriptions / delete_subscription - РµСЃР»Рё РЅР° Р±РѕС‚Р°
+РІРёСЃРёС‚ webhook-РїРѕРґРїРёСЃРєР° (РЅР°РїСЂРёРјРµСЂ, РѕС‚ MasterBot), long polling РїРѕ РїСЂР°РІРёР»Р°Рј MAX
+РјРѕР»С‡РёС‚; РїРѕРґРїРёСЃРєСѓ РјРѕР¶РЅРѕ РїРѕСЃРјРѕС‚СЂРµС‚СЊ Рё СѓРґР°Р»РёС‚СЊ,
 РёРЅР°С‡Рµ MCP SDK (>=1.10) РІРєР»СЋС‡Р°РµС‚ Р·Р°С‰РёС‚Сѓ РѕС‚ DNS rebinding Рё РѕС‚РІРµС‡Р°РµС‚ 421
 "Invalid Host header" РЅР° РІСЃРµ Р·Р°РїСЂРѕСЃС‹ СЃ РїСѓР±Р»РёС‡РЅС‹Рј РёРјРµРЅРµРј.
 
@@ -193,14 +195,37 @@ def send_message(chat_id: int = None, user_id: int = None, text: str = "") -> st
 
 
 @mcp.tool()
-def get_updates(marker: int = 0, limit: int = 10) -> str:
-    """РџРѕР»СѓС‡РёС‚СЊ РїРѕСЃР»РµРґРЅРёРµ РІС…РѕРґСЏС‰РёРµ СЃРѕР±С‹С‚РёСЏ Р±РѕС‚Р° (С‡С‚РѕР±С‹ СѓР·РЅР°С‚СЊ chat_id Р°РґСЂРµСЃР°С‚Р°)."""
+def get_updates(marker: int = None, limit: int = 20, timeout: int = 10) -> str:
+    """РџРѕР»СѓС‡РёС‚СЊ РїРѕСЃР»РµРґРЅРёРµ РІС…РѕРґСЏС‰РёРµ СЃРѕР±С‹С‚РёСЏ Р±РѕС‚Р° (С‡С‚РѕР±С‹ СѓР·РЅР°С‚СЊ chat_id Р°РґСЂРµСЃР°С‚Р°).
+    marker=None - СЃРµСЂРІРµСЂ РѕС‚РґР°С‘С‚ РЅР°РєРѕРїРёРІС€РёРµСЃСЏ СЃРѕР±С‹С‚РёСЏ СЃ РЅР°С‡Р°Р»Р° РѕС‡РµСЂРµРґРё."""
     from urllib.parse import urlencode
-    url = f"{API_BASE}/updates?{urlencode({'marker': marker, 'limit': limit, 'timeout': 0})}"
+    params = {"limit": limit, "timeout": timeout}
+    if marker is not None:
+        params["marker"] = marker
+    url = f"{API_BASE}/updates?{urlencode(params)}"
     r = _call("GET", url)
     if r.status_code != 200:
         return f"РћРЁРР‘РљРђ {r.status_code}\n" + r.text[:1000]
-    return r.text[:6000]
+    return r.text[:8000]
+
+
+@mcp.tool()
+def get_subscriptions() -> str:
+    """РЎРїРёСЃРѕРє webhook-РїРѕРґРїРёСЃРѕРє Р±РѕС‚Р° (РµСЃР»Рё РїРѕРґРїРёСЃРєР° РµСЃС‚СЊ, long polling РјРѕР»С‡РёС‚)."""
+    r = _call("GET", f"{API_BASE}/subscriptions")
+    if r.status_code != 200:
+        return f"РћРЁРР‘РљРђ {r.status_code}\n" + r.text[:1000]
+    return r.text[:4000]
+
+
+@mcp.tool()
+def delete_subscription(url: str) -> str:
+    """РЈРґР°Р»РёС‚СЊ webhook-РїРѕРґРїРёСЃРєСѓ РїРѕ РµС‘ URL (РїРѕСЃР»Рµ СЌС‚РѕРіРѕ long polling Р·Р°СЂР°Р±РѕС‚Р°РµС‚)."""
+    from urllib.parse import urlencode
+    r = _call("DELETE", f"{API_BASE}/subscriptions?{urlencode({'url': url})}")
+    if r.status_code != 200:
+        return f"РћРЁРР‘РљРђ {r.status_code}\n" + r.text[:1000]
+    return "РџРћР”РџРРЎРљРђ РЈР”РђР›Р•РќРђ\n" + r.text[:2000]
 
 
 @mcp.tool()
