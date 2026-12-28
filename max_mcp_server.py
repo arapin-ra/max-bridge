@@ -1,14 +1,16 @@
 # -*- coding: utf-8 -*-
 """
-MCP-РјРѕСЃС‚РёРє "РђР»РёСЃР° -> MAX" вЂ” РІРµСЂСЃРёСЏ РґР»СЏ Render (Free/Starter), СЂРµРґ. 2.
-РљР»СЋС‡РµРІРѕРµ РѕС‚Р»РёС‡РёРµ РѕС‚ СЂРµРґ. 1: РєРѕСЂСЂРµРєС‚РЅС‹Р№ Р·Р°РїСѓСЃРє session manager С‡РµСЂРµР· lifespan.
-Р’ СЂРµРґ. 1 Starlette Р·Р°РїСѓСЃРєР°Р»СЃСЏ Р±РµР· lifespan РІРЅСѓС‚СЂРµРЅРЅРµРіРѕ MCP-РїСЂРёР»РѕР¶РµРЅРёСЏ, РёР·-Р·Р° С‡РµРіРѕ
-РєР°Р¶РґС‹Р№ Р·Р°РїСЂРѕСЃ Рє /<СЃРµРєСЂРµС‚>/mcp РїР°РґР°Р» СЃ 500 (РєРѕСЂРµРЅСЊ "/" РїСЂРё СЌС‚РѕРј РѕС‚РІРµС‡Р°Р» 200).
+MCP-РјРѕСЃС‚РёРє "РђР»РёСЃР° -> MAX" вЂ” РІРµСЂСЃРёСЏ РґР»СЏ Render (Free/Starter), СЂРµРґ. 3.
+Р РµРґ. 2: Р·Р°РїСѓСЃРє session manager С‡РµСЂРµР· lifespan (РёСЃРїСЂР°РІР»РµРЅРёРµ 500 РЅР° /mcp).
+Р РµРґ. 3: TransportSecuritySettings - СЏРІРЅРѕРµ СЂР°Р·СЂРµС€РµРЅРёРµ РїСѓР±Р»РёС‡РЅРѕРіРѕ С…РѕСЃС‚Р° Render,
+РёРЅР°С‡Рµ MCP SDK (>=1.10) РІРєР»СЋС‡Р°РµС‚ Р·Р°С‰РёС‚Сѓ РѕС‚ DNS rebinding Рё РѕС‚РІРµС‡Р°РµС‚ 421
+"Invalid Host header" РЅР° РІСЃРµ Р·Р°РїСЂРѕСЃС‹ СЃ РїСѓР±Р»РёС‡РЅС‹Рј РёРјРµРЅРµРј.
 
 РџРµСЂРµРјРµРЅРЅС‹Рµ РѕРєСЂСѓР¶РµРЅРёСЏ:
   MAX_BOT_TOKEN     - С‚РѕРєРµРЅ Р±РѕС‚Р° MAX (РѕР±СЏР·Р°С‚РµР»СЊРЅРѕ)
   MAX_API_BASE      - Р±Р°Р·РѕРІС‹Р№ Р°РґСЂРµСЃ API (РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ https://platform-api2.max.ru)
   MCP_SECRET_PATH   - СЃРµРєСЂРµС‚РЅР°СЏ СЃС‚СЂРѕРєР° РІ Р°РґСЂРµСЃРµ РјРѕСЃС‚РёРєР° (РѕР±СЏР·Р°С‚РµР»СЊРЅРѕ РЅР° Render)
+  RENDER_EXTERNAL_HOSTNAME - Р·Р°РґР°С‘С‚СЃСЏ РїР»Р°С‚С„РѕСЂРјРѕР№ Render Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё
   PORT              - РїРѕСЂС‚; РЅР° Render Р·Р°РґР°С‘С‚СЃСЏ РїР»Р°С‚С„РѕСЂРјРѕР№ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё
   ALLOWED_CHAT_IDS  - РЅРµРѕР±СЏР·Р°С‚РµР»СЊРЅРѕ: ID С‡Р°С‚РѕРІ С‡РµСЂРµР· Р·Р°РїСЏС‚СѓСЋ
 
@@ -16,13 +18,35 @@ MCP-РјРѕСЃС‚РёРє "РђР»РёСЃР° -> MAX" вЂ” РІРµСЂ
 """
 import os
 import requests
-from mcp.server.fastmcp import FastMCP
+
+PUBLIC_HOST = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "max-bridge-ezcr.onrender.com")
+
+
+def _build_mcp():
+    """РЎРѕР·РґР°С‘С‚ MCP-СЃРµСЂРІРµСЂ. Р’ РЅРѕРІС‹С… РІРµСЂСЃРёСЏС… SDK РїРµСЂРµРґР°С‘Рј TransportSecuritySettings
+    СЃ СЂР°Р·СЂРµС€С‘РЅРЅС‹РјРё С…РѕСЃС‚Р°РјРё; РІ СЃС‚Р°СЂС‹С… (РµСЃР»Рё Р°СЂРіСѓРјРµРЅС‚ РЅРµ РїРѕРґРґРµСЂР¶Р°РЅ) - Р±РµР· РЅРµРіРѕ."""
+    from mcp.server.fastmcp import FastMCP
+    try:
+        from mcp.server.transport_security import TransportSecuritySettings
+        ts = TransportSecuritySettings(
+            allowed_hosts=[PUBLIC_HOST, "127.0.0.1:*", "localhost:*"],
+            allowed_origins=["https://" + PUBLIC_HOST,
+                             "http://127.0.0.1:*", "http://localhost:*"],
+        )
+        return FastMCP("max-bridge", transport_security=ts)
+    except TypeError:
+        try:
+            return FastMCP("max-bridge",
+                           transport_security=None)
+        except TypeError:
+            return FastMCP("max-bridge")
+
+
+mcp = _build_mcp()
 
 TOKEN = os.environ.get("MAX_BOT_TOKEN", "")
 API_BASE = os.environ.get("MAX_API_BASE", "https://platform-api2.max.ru").rstrip("/")
 ALLOWED = {x.strip() for x in os.environ.get("ALLOWED_CHAT_IDS", "").split(",") if x.strip()}
-
-mcp = FastMCP("max-bridge")
 
 
 def _call(method: str, url: str, payload=None):
